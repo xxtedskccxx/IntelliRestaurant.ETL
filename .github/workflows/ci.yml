@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Restore dependencies
+        run: dotnet restore IntelliRestaurant.ETL.sln
+
+      - name: Build (Release)
+        run: dotnet build IntelliRestaurant.ETL.sln --configuration Release --no-restore
+
+      - name: Run unit tests
+        run: dotnet test IntelliRestaurant.ETL.sln --configuration Release --no-build --verbosity normal

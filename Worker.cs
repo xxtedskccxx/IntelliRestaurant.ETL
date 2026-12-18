@@ -9,7 +9,7 @@ using System.Diagnostics;
 namespace IntelliRestaurant.ETL;
 
 /// <summary>
-/// Orquestador principal del proceso ETL (BackgroundService .NET 8).
+/// Orquestador principal del proceso ETL (BackgroundService .NET 9).
 /// Coordina la extracción paralela de las 3 fuentes y la carga en staging.
 /// </summary>
 public class Worker : BackgroundService
@@ -57,12 +57,12 @@ public class Worker : BackgroundService
 
             await Task.WhenAll(tareacsv, tareaDb, tareaApi);
 
-            var encuestas = await tareacsv;
-            var platos    = await tareaDb;
-            var recetas   = await tareaApi;
+            var encuestas = (await tareacsv).ToList();
+            var platos    = (await tareaDb).ToList();
+            var recetas   = (await tareaApi).ToList();
 
             _logger.LogInformation("✅ FASE 1 — CSV: {C} | BD: {D} | API: {A}",
-                encuestas.Count(), platos.Count(), recetas.Count());
+                encuestas.Count, platos.Count, recetas.Count);
 
             // ── FASE 2: CARGA EN STAGING (JSON + SQL simultáneos) ────────────
             _logger.LogInformation("▶ FASE 2: Persistiendo en staging...");
@@ -78,13 +78,21 @@ public class Worker : BackgroundService
 
             swTotal.Stop();
 
+            await _stagingLoader.GenerarReporteHtmlAsync(
+                encuestas.Count,
+                platos.Count,
+                recetas.Count,
+                swTotal.ElapsedMilliseconds,
+                DateTime.UtcNow,
+                stoppingToken);
+
             // ── RESUMEN FINAL ────────────────────────────────────────────────
             _logger.LogInformation("╔══════════════════════════════════════════════════╗");
             _logger.LogInformation("║  ETL COMPLETADO EXITOSAMENTE                    ║");
             _logger.LogInformation("║  Tiempo total : {Ms}ms                          ║", swTotal.ElapsedMilliseconds);
-            _logger.LogInformation("║  Encuestas CSV: {C,5} registros                 ║", encuestas.Count());
-            _logger.LogInformation("║  Platos BD    : {D,5} registros                 ║", platos.Count());
-            _logger.LogInformation("║  Recetas API  : {A,5} registros                 ║", recetas.Count());
+            _logger.LogInformation("║  Encuestas CSV: {C,5} registros                 ║", encuestas.Count);
+            _logger.LogInformation("║  Platos BD    : {D,5} registros                 ║", platos.Count);
+            _logger.LogInformation("║  Recetas API  : {A,5} registros                 ║", recetas.Count);
             _logger.LogInformation("╚══════════════════════════════════════════════════╝");
         }
         catch (OperationCanceledException)

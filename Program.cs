@@ -2,6 +2,7 @@ using IntelliRestaurant.ETL;
 using IntelliRestaurant.ETL.Abstractions;
 using IntelliRestaurant.ETL.Configuration;
 using IntelliRestaurant.ETL.Extractors;
+using IntelliRestaurant.ETL.Infrastructure;
 using IntelliRestaurant.ETL.Models;
 using IntelliRestaurant.ETL.Staging;
 using Serilog;
@@ -32,13 +33,14 @@ if (!string.IsNullOrWhiteSpace(connStr))
 
 builder.Services.AddSingleton(settings);
 
-// ── HttpClient con nombre para TheMealDB ─────────────────────────────────────
+// ── HttpClient con nombre y resiliencia (backoff exponencial en 5xx/429) ─────
+builder.Services.AddTransient<RetryDelegatingHandler>();
 builder.Services.AddHttpClient("TheMealDB", client =>
 {
     client.BaseAddress = new Uri(settings.Api.BaseUrl);
     client.Timeout     = TimeSpan.FromSeconds(settings.Api.TimeoutSegundos);
     client.DefaultRequestHeaders.Add("User-Agent", "IntelliRestaurant-ETL/1.0");
-});
+}).AddHttpMessageHandler<RetryDelegatingHandler>();
 
 // ── Extractores registrados por interfaz (Dependency Inversion) ──────────────
 builder.Services.AddScoped<IExtractor<EncuestaRecord>, CsvExtractor>();
